@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { formatClientError } from "@/lib/errors";
 import { analyzeRepository } from "@/lib/repo-analyzer";
 import { analyzeRequestSchema } from "@/lib/validators";
 
@@ -66,8 +67,14 @@ export async function POST(request: Request) {
       status: "completed",
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Analysis failed";
-    const status = message.includes("URL must") || message.includes("valid URL") ? 400 : 500;
+    console.error("Analyze failed:", error);
+    const message = formatClientError(error);
+    const status =
+      message.includes("URL must") ||
+      message.includes("valid URL") ||
+      message.includes("GitHub repository URL")
+        ? 400
+        : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

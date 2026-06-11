@@ -24,7 +24,11 @@ export function RepoInput({ className = "" }: { className?: string }) {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error ?? "Analysis failed");
+        const err =
+          typeof data.error === "string"
+            ? data.error
+            : data.error?.message ?? JSON.stringify(data.error ?? data);
+        throw new Error(err);
       }
 
       router.push(`/reports/${data.reportId}`);
