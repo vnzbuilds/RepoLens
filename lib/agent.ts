@@ -8,8 +8,19 @@ import type {
 } from "./types";
 
 const MODEL = process.env.GEMINI_MODEL ?? "gemma-4-31b-it";
-// Only used if explicitly set — gemini-2.0-flash has 0 free-tier quota on most projects
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || null;
+
+// Models with 0 free-tier quota — never call these
+const BLOCKED_MODELS = new Set([
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-001",
+  "gemini-2.0-flash-lite",
+]);
+
+function resolveFallbackModel(): string | null {
+  const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim();
+  if (!fallback || BLOCKED_MODELS.has(fallback)) return null;
+  return fallback;
+}
 
 function getClient() {
   const apiKey = process.env.GOOGLE_API_KEY?.trim();
