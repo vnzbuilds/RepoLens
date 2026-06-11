@@ -181,7 +181,9 @@ export async function generateAgentReport(
   const client = getClient();
   const context = buildContext(metadata, techStack, importantFiles, files, fileTree);
 
-  const models = [MODEL, ...(FALLBACK_MODEL ? [FALLBACK_MODEL] : [])].filter(
+  const primary = BLOCKED_MODELS.has(MODEL) ? "gemma-4-31b-it" : MODEL;
+  const fallback = resolveFallbackModel();
+  const models = [primary, ...(fallback ? [fallback] : [])].filter(
     (m, i, arr) => arr.indexOf(m) === i,
   );
 
