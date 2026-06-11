@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
     "build": "prisma generate && next build",
-    "vercel-build": "node scripts/vercel-build-check.mjs && prisma generate && prisma migrate deploy && next build",
+    "vercel-build": "prisma generate && next build",
+    "db:deploy": "prisma migrate deploy",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "eslint",
     "postinstall": "prisma generate",

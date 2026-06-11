@@ -28,45 +28,59 @@ Understanding unfamiliar repositories takes time. RepoLens helps developers quic
 - PostgreSQL + Prisma
 - Google AI Studio (Gemma 4 31B)
 
-## Deploy to Vercel (recommended)
+## Deploy to Vercel + Supabase (recommended)
 
-RepoLens is designed to run on [Vercel](https://vercel.com). SQLite does not work on Vercel serverless — you need a hosted PostgreSQL database.
+### 1. Create a Supabase project
 
-### 1. Create a PostgreSQL database
+1. [supabase.com](https://supabase.com) → **New project**
+2. Save your database password somewhere safe
 
-Pick one (both have free tiers):
+### 2. Create database tables (one time)
 
-- **[Neon](https://neon.tech)** — create a project → copy the **pooled** connection string
-- **Vercel Postgres** — in your Vercel project: Storage → Create Database → Postgres
+In Supabase → **SQL Editor** → New query → paste the contents of [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
 
-Your `DATABASE_URL` should look like:
+You only need to do this once per Supabase project.
+
+### 3. Get your connection string
+
+Supabase → **Settings → Database → Connect** → **ORMs → Prisma**
+
+Use the **Transaction** pooler string (port **6543**) for `DATABASE_URL`.  
+Append `?pgbouncer=true` if it is not already there.
+
+Example for project `ejybwckzoblmemcsmqzl`:
 
 ```text
-postgresql://user:password@host.neon.tech/neondb?sslmode=require
+postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true
 ```
 
-### 2. Import the repo on Vercel
+**Password tips (fixes `P1000: Authentication failed`):**
 
-1. Go to [vercel.com/new](https://vercel.com/new)
-2. Import `vincentperezzz/RepoLens` from GitHub
-3. Framework preset: **Next.js** (auto-detected)
-4. Build command: leave default — Vercel runs `vercel-build` automatically
+- Replace `[PASSWORD]` with your actual database password
+- If the password has special characters (`@`, `#`, `%`, etc.), [URL-encode](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding) them
+- Username must be `postgres.[project-ref]` for pooler URLs (not just `postgres`)
+- If unsure, reset the password in Supabase → Settings → Database → **Reset database password**
 
-### 3. Add environment variables
+### 4. Import the repo on Vercel
 
-In Vercel → Project → Settings → Environment Variables:
+1. [vercel.com/new](https://vercel.com/new) → import `vincentperezzz/RepoLens`
+2. Framework: **Next.js** (auto-detected)
+3. Leave Build settings on defaults
+
+### 5. Add environment variables
 
 | Variable | Value |
 |----------|-------|
-| `DATABASE_URL` | Supabase **pooler** URL (port **6543**, add `?pgbouncer=true`) |
-| `DIRECT_URL` | Supabase **direct** URL (port **5432**) — **required for Vercel build** |
+| `DATABASE_URL` | Supabase pooler URL (port **6543**, `?pgbouncer=true`) |
 | `GOOGLE_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | `gemma-4-31b-it` |
-| `GITHUB_TOKEN` | *(optional)* GitHub personal access token for higher API limits |
+| `GITHUB_TOKEN` | *(optional)* |
 
-### 4. Deploy
+`DIRECT_URL` is only needed if you run `npm run db:deploy` locally — **not required for Vercel build**.
 
-Click **Deploy**. The first build runs `prisma db push` to create tables automatically.
+### 6. Deploy
+
+Click **Deploy**. Build does not connect to the database — only runtime does.
 
 ### 5. Open your live URL
 
