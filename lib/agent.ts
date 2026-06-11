@@ -8,7 +8,8 @@ import type {
 } from "./types";
 
 const MODEL = process.env.GEMINI_MODEL ?? "gemma-4-31b-it";
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-2.0-flash";
+// Only used if explicitly set — gemini-2.0-flash has 0 free-tier quota on most projects
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || null;
 
 function getClient() {
   const apiKey = process.env.GOOGLE_API_KEY?.trim();
@@ -18,7 +19,7 @@ function getClient() {
   return new GoogleGenAI({ apiKey });
 }
 
-function truncateContent(content: string, max = 2500): string {
+function truncateContent(content: string, max = 2000): string {
   if (content.length <= max) return content;
   return `${content.slice(0, max)}\n... [truncated]`;
 }
@@ -31,7 +32,7 @@ function buildContext(
   fileTree: string,
 ): string {
   const fileContents = files
-    .slice(0, 20)
+    .slice(0, 15)
     .map((f) => `### ${f.path}\n\`\`\`\n${truncateContent(f.content)}\n\`\`\``)
     .join("\n\n");
 
@@ -46,10 +47,10 @@ Detected Tech Stack (rule-based):
 ${JSON.stringify(techStack, null, 2)}
 
 Important Files (ranked):
-${importantFiles.slice(0, 12).map((f, i) => `${i + 1}. ${f.path} — ${f.reason}`).join("\n")}
+${importantFiles.slice(0, 10).map((f, i) => `${i + 1}. ${f.path} — ${f.reason}`).join("\n")}
 
 Repository Structure (top paths):
-${fileTree.split("\n").slice(0, 80).join("\n")}
+${fileTree.split("\n").slice(0, 60).join("\n")}
 
 File Contents:
 ${fileContents}
@@ -99,8 +100,18 @@ function parseApiError(error: unknown): string {
       const body = JSON.parse(error.message) as {
         error?: { message?: string; status?: string };
       };
+      const msg = body.error?.message ?? error.message;
+      const status = body.error?.status ?? String(error.status);
+
+      if (status === "RESOURCE_EXHAUSTED" || msg.includes("quota")) {
+        return (
+          "Google AI rate limit reached. On the free tier, use gemma-4-31b-it only " +
+          "(15 requests/min, 1,500/day). Wait a minute and try again, or enable billing in Google AI Studio."
+        );
+      }
+
       if (body.error?.message) {
-        return `Google AI error (${body.error.status ?? error.status}): ${body.error.message}`;
+        return `Google AI error (${status}): ${body.error.message}`;
       }
     } catch {
       // fall through
@@ -109,6 +120,11 @@ function parseApiError(error: unknown): string {
   }
   if (error instanceof Error) return error.message;
   return "Analysis failed";
+}
+
+function isQuotaError(error: unknown): boolean {
+  const msg = parseApiError(error);
+  return msg.includes("rate limit") || msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED");
 }
 
 async function callModel(
@@ -140,6 +156,10 @@ function parseReportText(text: string): AgentReport {
   }
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function generateAgentReport(
   metadata: RepoMetadata,
   techStack: TechStack,
@@ -150,7 +170,7 @@ export async function generateAgentReport(
   const client = getClient();
   const context = buildContext(metadata, techStack, importantFiles, files, fileTree);
 
-  const models = [MODEL, FALLBACK_MODEL].filter(
+  const models = [MODEL, ...(FALLBACK_MODEL ? [FALLBACK_MODEL] : [])].filter(
     (m, i, arr) => arr.indexOf(m) === i,
   );
 
@@ -168,6 +188,13 @@ export async function generateAgentReport(
       } catch (error) {
         lastError = error;
         console.error(`Model ${model} (json=${useJsonMode}) failed:`, parseApiError(error));
+
+        if (isQuotaError(error)) {
+          throw new Error(parseApiError(error));
+        }
+
+        // Brief pause before retry on same model
+        await sleep(2000);
       }
     }
   }
