@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Repository {
+  id              String           @id @default(cuid())
+  owner           String
+  name            String
+  repoUrl         String
+  defaultBranch   String?
+  description     String?
+  primaryLanguage String?
+  stars           Int              @default(0)
+  forks           Int              @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  reports         AnalysisReport[]
+
+  @@unique([owner, name])
+}
+
+model AnalysisReport {
+  id                  String         @id @default(cuid())
+  repositoryId        String
+  repository          Repository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  summary             String?
+  architectureSummary String?
+  techStack           Json?
+  importantFiles      Json?
+  riskReport          Json?
+  suggestedIssues     Json?
+  onboardingGuide     String?
+  mermaidDiagram      String?
+  fileTree            String?
+  status              String         @default("completed")
+  createdAt           DateTime       @default(now())
+  analyzedFiles       AnalyzedFile[]
+}
+
+model AnalyzedFile {
+  id              String         @id @default(cuid())
+  reportId        String
+  report          AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  filePath        String
+  fileType        String?
+  importanceScore Int?
+  summary         String?
+  createdAt       DateTime       @default(now())
+}
