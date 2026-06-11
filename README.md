@@ -73,17 +73,18 @@ postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.poole
 |----------|-------|
 | `DATABASE_URL` | Supabase pooler URL (port **6543**, `?pgbouncer=true`) |
 | `GOOGLE_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
-| `GEMINI_MODEL` | `gemma-4-31b-it` |
+| `GEMINI_MODEL` | `gemini-2.5-flash` |
 | `GITHUB_TOKEN` | *(optional)* |
 
-**Do not set `GEMINI_FALLBACK_MODEL` to `gemini-2.0-flash`** — it has **0 free-tier quota** on most projects and will always fail with `RESOURCE_EXHAUSTED`.
+**Do not set `GEMINI_MODEL` or `GEMINI_FALLBACK_MODEL` to `gemini-2.0-flash`** — it has **0 free-tier quota** and fails with `RESOURCE_EXHAUSTED`. Avoid `gemma-4-31b-it` as well (currently returns Google `INTERNAL` errors).
 
 ### Google AI free-tier limits (RepoLens project)
 
 | Model | Free tier | Good for RepoLens? |
 |-------|-----------|-------------------|
-| `gemma-4-31b-it` | 15 RPM, 1,500 RPD | **Yes — use this** |
-| `gemini-2.5-flash` | 5 RPM, 20 RPD | Limited fallback only |
+| `gemini-2.5-flash` | 5 RPM, 20 RPD | **Yes — default** |
+| `gemini-2.5-flash-lite` | Higher limits | Good fallback |
+| `gemma-4-31b-it` | Unstable | **Do not use** (INTERNAL errors) |
 | `gemini-2.0-flash` | **0 quota** | **Do not use** |
 
 Check usage: [ai.dev/rate-limit](https://ai.dev/rate-limit). If you hit limits, wait ~1 minute or enable billing in Google AI Studio.
@@ -132,7 +133,7 @@ Open [http://localhost:3000](http://localhost:3000).
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string (required) |
 | `GOOGLE_API_KEY` | Google AI Studio API key |
-| `GEMINI_MODEL` | Model ID (default: `gemma-4-31b-it`) |
+| `GEMINI_MODEL` | Model ID (default: `gemini-2.5-flash`) |
 | `GITHUB_TOKEN` | Optional — increases GitHub API rate limits |
 
 ## API Endpoints
