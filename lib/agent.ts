@@ -8,6 +8,11 @@ import type {
 } from "./types";
 
 const DEFAULT_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-flash-latest",
+];
 
 // Models with 0 free-tier quota or known outages — never call these
 const BLOCKED_MODELS = new Set([
@@ -152,10 +157,15 @@ function isQuotaError(error: unknown): boolean {
 function isRetryableModelError(error: unknown): boolean {
   if (isQuotaError(error)) return false;
   if (error instanceof ApiError) {
-    return error.status === 500 || error.status === 503;
+    return error.status === 500 || error.status === 503 || error.status === 429;
   }
   const msg = parseApiError(error);
-  return msg.includes("INTERNAL") || msg.includes("Internal error");
+  return (
+    msg.includes("INTERNAL") ||
+    msg.includes("Internal error") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.includes("high demand")
+  );
 }
 
 async function callModel(
@@ -203,8 +213,8 @@ export async function generateAgentReport(
 
   const primary = resolveModel();
   const fallback = resolveFallbackModel();
-  const models = [primary, ...(fallback ? [fallback] : []), DEFAULT_MODEL].filter(
-    (m, i, arr) => arr.indexOf(m) === i,
+  const models = [primary, ...(fallback ? [fallback] : []), ...FALLBACK_MODELS].filter(
+    (m, i, arr) => !BLOCKED_MODELS.has(m) && arr.indexOf(m) === i,
   );
 
   let lastError: unknown;
