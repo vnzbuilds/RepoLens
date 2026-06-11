@@ -25,25 +25,37 @@ Understanding unfamiliar repositories takes time. RepoLens helps developers quic
 - TypeScript
 - Tailwind CSS
 - GitHub REST API
-- PostgreSQL + Prisma
+- Supabase (PostgreSQL) + Prisma
 - Google AI Studio (Gemma 4 31B)
 
 ## Deploy to Vercel (recommended)
 
-RepoLens is designed to run on [Vercel](https://vercel.com). SQLite does not work on Vercel serverless — you need a hosted PostgreSQL database.
+RepoLens is designed to run on [Vercel](https://vercel.com) with **[Supabase](https://supabase.com)** as the database. SQLite does not work on Vercel serverless.
 
-### 1. Create a PostgreSQL database
+### 1. Create a Supabase project
 
-Pick one (both have free tiers):
+1. Go to [supabase.com](https://supabase.com) → **New project**
+2. Save your database password
+3. Open **Project Settings → Database → Connect**
 
-- **[Neon](https://neon.tech)** — create a project → copy the **pooled** connection string
-- **Vercel Postgres** — in your Vercel project: Storage → Create Database → Postgres
+You need **two** connection strings:
 
-Your `DATABASE_URL` should look like:
+| Variable | Supabase type | Port | Used for |
+|----------|---------------|------|----------|
+| `DATABASE_URL` | **Transaction** pooler | `6543` | App runtime on Vercel |
+| `DIRECT_URL` | **Direct** connection | `5432` | `prisma db push` / migrations |
+
+Example:
 
 ```text
-postgresql://user:password@host.neon.tech/neondb?sslmode=require
+# Runtime (add ?pgbouncer=true)
+DATABASE_URL=postgresql://postgres.[ref]:[password]@aws-0-us-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true
+
+# Migrations
+DIRECT_URL=postgresql://postgres.[ref]:[password]@db.[ref].supabase.co:5432/postgres
 ```
+
+Tip: In the Supabase dashboard, use **ORMs → Prisma** for copy-paste strings.
 
 ### 2. Import the repo on Vercel
 
@@ -58,7 +70,8 @@ In Vercel → Project → Settings → Environment Variables:
 
 | Variable | Value |
 |----------|-------|
-| `DATABASE_URL` | Your PostgreSQL connection string |
+| `DATABASE_URL` | Supabase **Transaction** pooler URL (port 6543, `?pgbouncer=true`) |
+| `DIRECT_URL` | Supabase **Direct** URL (port 5432) — needed for first deploy / schema sync |
 | `GOOGLE_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | `gemma-4-31b-it` |
 | `GITHUB_TOKEN` | *(optional)* GitHub personal access token for higher API limits |
@@ -83,7 +96,7 @@ The `/api/analyze` endpoint runs AI analysis (~30–60 seconds). It is configure
 ### Prerequisites
 
 - Node.js 20+
-- PostgreSQL connection string ([Neon free tier](https://neon.tech) works great locally too)
+- Supabase project ([free tier](https://supabase.com/pricing) works for dev and production)
 - Google AI Studio API key
 
 ### Setup
@@ -91,7 +104,7 @@ The `/api/analyze` endpoint runs AI analysis (~30–60 seconds). It is configure
 ```bash
 npm install
 cp .env.example .env
-# Edit .env — set DATABASE_URL and GOOGLE_API_KEY
+# Edit .env — set DATABASE_URL, DIRECT_URL, and GOOGLE_API_KEY
 
 npm run db:push
 npm run dev
@@ -103,7 +116,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 | Variable | Description |
 |----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string (required) |
+| `DATABASE_URL` | Supabase pooler URL (port 6543, required at runtime) |
+| `DIRECT_URL` | Supabase direct URL (port 5432, required for `db:push`) |
 | `GOOGLE_API_KEY` | Google AI Studio API key |
 | `GEMINI_MODEL` | Model ID (default: `gemma-4-31b-it`) |
 | `GITHUB_TOKEN` | Optional — increases GitHub API rate limits |
