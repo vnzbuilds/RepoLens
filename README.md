@@ -58,7 +58,8 @@ In Vercel → Project → Settings → Environment Variables:
 
 | Variable | Value |
 |----------|-------|
-| `DATABASE_URL` | Your PostgreSQL connection string |
+| `DATABASE_URL` | Supabase **pooler** URL (port **6543**, add `?pgbouncer=true`) |
+| `DIRECT_URL` | Supabase **direct** URL (port **5432**) — **required for Vercel build** |
 | `GOOGLE_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | `gemma-4-31b-it` |
 | `GITHUB_TOKEN` | *(optional)* GitHub personal access token for higher API limits |
