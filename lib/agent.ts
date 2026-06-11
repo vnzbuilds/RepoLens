@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI } from "@google/genai";
 import type {
   AgentReport,
   FileWithContent,
@@ -8,16 +8,17 @@ import type {
 } from "./types";
 
 const MODEL = process.env.GEMINI_MODEL ?? "gemma-4-31b-it";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL ?? "gemini-2.0-flash";
 
 function getClient() {
-  const apiKey = process.env.GOOGLE_API_KEY;
+  const apiKey = process.env.GOOGLE_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error("GOOGLE_API_KEY is not configured");
+    throw new Error("GOOGLE_API_KEY is not configured in Vercel environment variables.");
   }
   return new GoogleGenAI({ apiKey });
 }
 
-function truncateContent(content: string, max = 4000): string {
+function truncateContent(content: string, max = 2500): string {
   if (content.length <= max) return content;
   return `${content.slice(0, max)}\n... [truncated]`;
 }
@@ -30,6 +31,7 @@ function buildContext(
   fileTree: string,
 ): string {
   const fileContents = files
+    .slice(0, 20)
     .map((f) => `### ${f.path}\n\`\`\`\n${truncateContent(f.content)}\n\`\`\``)
     .join("\n\n");
 
@@ -44,17 +46,17 @@ Detected Tech Stack (rule-based):
 ${JSON.stringify(techStack, null, 2)}
 
 Important Files (ranked):
-${importantFiles.map((f, i) => `${i + 1}. ${f.path} — ${f.reason}`).join("\n")}
+${importantFiles.slice(0, 12).map((f, i) => `${i + 1}. ${f.path} — ${f.reason}`).join("\n")}
 
-Repository Structure:
-${fileTree}
+Repository Structure (top paths):
+${fileTree.split("\n").slice(0, 80).join("\n")}
 
 File Contents:
 ${fileContents}
 `.trim();
 }
 
-const SYSTEM_INSTRUCTION = `You are RepoLens, an expert codebase analyst. Analyze the provided repository context and return ONLY valid JSON (no markdown fences) matching this schema:
+const SYSTEM_INSTRUCTION = `You are RepoLens, an expert codebase analyst. Return ONLY valid JSON (no markdown fences):
 
 {
   "summary": "2-4 sentence repository overview",
@@ -86,11 +88,57 @@ const SYSTEM_INSTRUCTION = `You are RepoLens, an expert codebase analyst. Analyz
 }
 
 Rules:
-- Base findings only on the scanned files provided. Prefix uncertain findings with "Based on the scanned files..."
+- Base findings only on the scanned files provided.
 - Include 3-6 risks and 3-5 suggested issues when applicable.
 - mermaidDiagram must be valid Mermaid flowchart syntax without backticks.
-- Refine the rule-based tech stack with your analysis.
 `;
+
+function parseApiError(error: unknown): string {
+  if (error instanceof ApiError) {
+    try {
+      const body = JSON.parse(error.message) as {
+        error?: { message?: string; status?: string };
+      };
+      if (body.error?.message) {
+        return `Google AI error (${body.error.status ?? error.status}): ${body.error.message}`;
+      }
+    } catch {
+      // fall through
+    }
+    return `Google AI error: ${error.message}`;
+  }
+  if (error instanceof Error) return error.message;
+  return "Analysis failed";
+}
+
+async function callModel(
+  client: GoogleGenAI,
+  model: string,
+  context: string,
+  useJsonMode: boolean,
+) {
+  return client.models.generateContent({
+    model,
+    contents: context,
+    config: {
+      systemInstruction: SYSTEM_INSTRUCTION,
+      temperature: 0.3,
+      ...(useJsonMode ? { responseMimeType: "application/json" } : {}),
+    },
+  });
+}
+
+function parseReportText(text: string): AgentReport {
+  try {
+    return JSON.parse(text) as AgentReport;
+  } catch {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]) as AgentReport;
+    }
+    throw new Error("Failed to parse AI response as JSON");
+  }
+}
 
 export async function generateAgentReport(
   metadata: RepoMetadata,
@@ -102,28 +150,27 @@ export async function generateAgentReport(
   const client = getClient();
   const context = buildContext(metadata, techStack, importantFiles, files, fileTree);
 
-  const response = await client.models.generateContent({
-    model: MODEL,
-    contents: context,
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      temperature: 0.3,
-      responseMimeType: "application/json",
-    },
-  });
+  const models = [MODEL, FALLBACK_MODEL].filter(
+    (m, i, arr) => arr.indexOf(m) === i,
+  );
 
-  const text = response.text;
-  if (!text) {
-    throw new Error("AI model returned an empty response");
-  }
+  let lastError: unknown;
 
-  try {
-    return JSON.parse(text) as AgentReport;
-  } catch {
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]) as AgentReport;
+  for (const model of models) {
+    for (const useJsonMode of [true, false]) {
+      try {
+        const response = await callModel(client, model, context, useJsonMode);
+        const text = response.text;
+        if (!text) {
+          throw new Error("AI model returned an empty response");
+        }
+        return parseReportText(text);
+      } catch (error) {
+        lastError = error;
+        console.error(`Model ${model} (json=${useJsonMode}) failed:`, parseApiError(error));
+      }
     }
-    throw new Error("Failed to parse AI response as JSON");
   }
+
+  throw new Error(parseApiError(lastError));
 }
