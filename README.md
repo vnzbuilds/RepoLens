@@ -76,6 +76,18 @@ postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.poole
 | `GEMINI_MODEL` | `gemma-4-31b-it` |
 | `GITHUB_TOKEN` | *(optional)* |
 
+**Do not set `GEMINI_FALLBACK_MODEL` to `gemini-2.0-flash`** — it has **0 free-tier quota** on most projects and will always fail with `RESOURCE_EXHAUSTED`.
+
+### Google AI free-tier limits (RepoLens project)
+
+| Model | Free tier | Good for RepoLens? |
+|-------|-----------|-------------------|
+| `gemma-4-31b-it` | 15 RPM, 1,500 RPD | **Yes — use this** |
+| `gemini-2.5-flash` | 5 RPM, 20 RPD | Limited fallback only |
+| `gemini-2.0-flash` | **0 quota** | **Do not use** |
+
+Check usage: [ai.dev/rate-limit](https://ai.dev/rate-limit). If you hit limits, wait ~1 minute or enable billing in Google AI Studio.
+
 `DIRECT_URL` is only needed if you run `npm run db:deploy` locally — **not required for Vercel build**.
 
 ### 6. Deploy
