@@ -7,18 +7,33 @@ import type {
   TechStack,
 } from "./types";
 
-const MODEL = process.env.GEMINI_MODEL ?? "gemma-4-31b-it";
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-flash-latest",
+];
 
-// Models with 0 free-tier quota — never call these
+// Models with 0 free-tier quota or known outages — never call these
 const BLOCKED_MODELS = new Set([
   "gemini-2.0-flash",
   "gemini-2.0-flash-001",
   "gemini-2.0-flash-lite",
+  "gemini-2.0-flash-lite-001",
+  "gemma-4-31b-it", // returns INTERNAL on current Google AI free tier
 ]);
+
+function resolveModel(): string {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  if (!configured || BLOCKED_MODELS.has(configured)) return DEFAULT_MODEL;
+  return configured;
+}
 
 function resolveFallbackModel(): string | null {
   const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim();
-  if (!fallback || BLOCKED_MODELS.has(fallback)) return null;
+  if (!fallback || BLOCKED_MODELS.has(fallback) || fallback === resolveModel()) {
+    return null;
+  }
   return fallback;
 }
 
@@ -116,8 +131,9 @@ function parseApiError(error: unknown): string {
 
       if (status === "RESOURCE_EXHAUSTED" || msg.includes("quota")) {
         return (
-          "Google AI rate limit reached. On the free tier, use gemma-4-31b-it only " +
-          "(15 requests/min, 1,500/day). Wait a minute and try again, or enable billing in Google AI Studio."
+          "Google AI rate limit reached. Use gemini-2.5-flash on the free tier " +
+          "(do not use gemini-2.0-flash — it has 0 quota). Wait a minute and try again, " +
+          "or enable billing in Google AI Studio."
         );
       }
 
@@ -136,6 +152,20 @@ function parseApiError(error: unknown): string {
 function isQuotaError(error: unknown): boolean {
   const msg = parseApiError(error);
   return msg.includes("rate limit") || msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED");
+}
+
+function isRetryableModelError(error: unknown): boolean {
+  if (isQuotaError(error)) return false;
+  if (error instanceof ApiError) {
+    return error.status === 500 || error.status === 503 || error.status === 429;
+  }
+  const msg = parseApiError(error);
+  return (
+    msg.includes("INTERNAL") ||
+    msg.includes("Internal error") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.includes("high demand")
+  );
 }
 
 async function callModel(
@@ -181,10 +211,10 @@ export async function generateAgentReport(
   const client = getClient();
   const context = buildContext(metadata, techStack, importantFiles, files, fileTree);
 
-  const primary = BLOCKED_MODELS.has(MODEL) ? "gemma-4-31b-it" : MODEL;
+  const primary = resolveModel();
   const fallback = resolveFallbackModel();
-  const models = [primary, ...(fallback ? [fallback] : [])].filter(
-    (m, i, arr) => arr.indexOf(m) === i,
+  const models = [primary, ...(fallback ? [fallback] : []), ...FALLBACK_MODELS].filter(
+    (m, i, arr) => !BLOCKED_MODELS.has(m) && arr.indexOf(m) === i,
   );
 
   let lastError: unknown;
@@ -203,7 +233,11 @@ export async function generateAgentReport(
         console.error(`Model ${model} (json=${useJsonMode}) failed:`, parseApiError(error));
 
         if (isQuotaError(error)) {
-          throw new Error(parseApiError(error));
+          break;
+        }
+
+        if (isRetryableModelError(error)) {
+          break;
         }
 
         // Brief pause before retry on same model
