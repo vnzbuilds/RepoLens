@@ -7,7 +7,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
-**[Try it live →](https://repo-lens-vd96.vercel.app)** · [GitHub](https://github.com/vincentperezzz/repolens) · [Vercel Dashboard](https://vercel.com/vincentperezzz/repo-lens-vd96)
+**[Try it live →](https://repo-lens-vd96.vercel.app)** · [GitHub](https://github.com/vincentperezzz/RepoLens) · [Vercel Dashboard](https://vercel.com/vincentperezzz/repo-lens-vd96)
 
 ---
 
@@ -150,7 +150,7 @@ postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.poole
 
 ### 4. Import the repo on Vercel
 
-1. [vercel.com/new](https://vercel.com/new) → import [`vincentperezzz/repolens`](https://github.com/vincentperezzz/repolens)
+1. [vercel.com/new](https://vercel.com/new) → import [`vincentperezzz/RepoLens`](https://github.com/vincentperezzz/RepoLens)
 2. Framework: **Next.js** (auto-detected)
 3. Leave Build settings on defaults
 
@@ -206,8 +206,8 @@ The `/api/analyze` endpoint runs AI analysis (~30–60 seconds). It is configure
 ### Setup
 
 ```bash
-git clone https://github.com/vincentperezzz/repolens.git
-cd repolens
+git clone https://github.com/vincentperezzz/RepoLens.git
+cd RepoLens
 npm install
 cp .env.example .env
 # Edit .env — set DATABASE_URL and GOOGLE_API_KEY
