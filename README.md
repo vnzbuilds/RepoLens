@@ -1,38 +1,125 @@
 # RepoLens
 
-RepoLens is an AI repository intelligence agent that analyzes a GitHub repository and generates a technical report containing an architecture overview, tech stack detection, important files, risk findings, suggested issues, and a developer onboarding guide.
+**AI repository intelligence agent** — paste a public GitHub URL and get a structured technical report in minutes.
 
-## Why RepoLens Exists
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://repo-lens-vd96.vercel.app)
+[![Vercel](https://img.shields.io/badge/deployed%20on-Vercel-black)](https://vercel.com/vincentperezzz/repo-lens-vd96)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
-Understanding unfamiliar repositories takes time. RepoLens helps developers quickly understand how a codebase works, what files matter, what risks exist, and what should be improved first.
+**[Try it live →](https://repo-lens-vd96.vercel.app)** · [GitHub](https://github.com/vincentperezzz/repolens) · [Vercel Dashboard](https://vercel.com/vincentperezzz/repo-lens-vd96)
 
-## Core Features
+---
 
-- Public GitHub repository analysis
-- Repository metadata scanning
-- File tree parsing and intelligent filtering
-- Important file ranking
-- Rule-based + AI tech stack detection
-- Architecture summary and Mermaid diagram generation
-- Risk and code smell detection
-- Suggested GitHub issue drafts
-- Developer onboarding guide
-- Markdown export
+## What is RepoLens?
 
-## Tech Stack
+RepoLens is an AI-powered codebase analyst for developers. Understanding an unfamiliar repository usually means digging through folders, guessing architecture, and hunting for risks. RepoLens automates that work by scanning a GitHub repo and producing a single, readable engineering report.
 
-- Next.js 16 (App Router)
-- TypeScript
-- Tailwind CSS
-- GitHub REST API
-- PostgreSQL + Prisma
-- Google AI Studio (Gemma 4 31B)
+> *"Here is everything you need to understand this codebase."*
+
+### What you get
+
+| Section | Description |
+|---------|-------------|
+| **Repository summary** | What the project does, language, stars, and metadata |
+| **Architecture overview** | High-level structure with a Mermaid diagram |
+| **Tech stack detection** | Frameworks, languages, databases, and tooling (rule-based + AI) |
+| **Important files** | Ranked list of entry points, configs, and core modules |
+| **Risk report** | Documentation gaps, missing tests, and maintainability concerns |
+| **Suggested issues** | Actionable GitHub issue drafts to improve the repo |
+| **Onboarding guide** | Step-by-step guide for new contributors |
+| **Markdown export** | Download or share the full report |
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[GitHub URL] --> B[Fetch metadata & file tree]
+    B --> C[Filter & rank files]
+    C --> D[Detect tech stack]
+    D --> E[AI analysis]
+    E --> F[Structured report]
+    F --> G[(PostgreSQL)]
+    G --> H[Report dashboard]
+```
+
+1. **Ingest** — Validates the URL and fetches repo metadata via the GitHub REST API.
+2. **Scan** — Walks the file tree and filters out noise (`node_modules`, build artifacts, binaries, etc.).
+3. **Rank** — Scores files by importance (entry points, configs, core logic).
+4. **Detect** — Identifies frameworks, languages, and tooling from paths and file contents.
+5. **Analyze** — Sends curated context to Google Gemini and generates structured JSON output.
+6. **Store** — Persists the report in PostgreSQL so it can be viewed and shared by ID.
+
+Analysis typically takes **30–60 seconds** depending on repository size.
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+|-------|------------|
+| Framework | [Next.js 16](https://nextjs.org) (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS 4 |
+| Database | PostgreSQL via [Prisma](https://www.prisma.io) |
+| AI | [Google AI Studio](https://aistudio.google.com) — `gemini-2.5-flash` |
+| GitHub | REST API (optional token for higher rate limits) |
+| Hosting | [Vercel](https://vercel.com) + [Supabase](https://supabase.com) |
+
+---
+
+## Project structure
+
+```text
+app/
+  api/analyze/          POST — run analysis pipeline
+  api/reports/[id]/     GET  — fetch stored report
+  analyze/              Analysis UI with live progress
+  reports/[id]/         Report dashboard
+components/             UI: repo input, diagrams, risk cards, etc.
+lib/
+  repo-analyzer.ts      Orchestrates the full pipeline
+  github.ts             GitHub API client
+  file-filter.ts        Noise filtering for file trees
+  importance-ranker.ts  File importance scoring
+  stack-detector.ts     Rule-based tech stack detection
+  agent.ts              Gemini prompt + structured output
+  report-composer.ts    Assembles final report sections
+prisma/                 Database schema & migrations
+supabase/schema.sql     One-time SQL setup for Supabase
+```
+
+---
+
+## API
+
+### `POST /api/analyze`
+
+Start a new analysis.
+
+```json
+{ "repoUrl": "https://github.com/owner/repo" }
+```
+
+**Response:**
+
+```json
+{ "reportId": "clx...", "status": "completed" }
+```
+
+### `GET /api/reports/:id`
+
+Returns the full structured report (summary, architecture, tech stack, risks, issues, onboarding guide, Mermaid diagram).
+
+---
 
 ## Deploy to Vercel + Supabase (recommended)
 
 ### 1. Create a Supabase project
 
-1. [supabase.com](https://supabase.com) → **New project**
+1. Go to [supabase.com](https://supabase.com) → **New project**
 2. Save your database password somewhere safe
 
 ### 2. Create database tables (one time)
@@ -63,7 +150,7 @@ postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.poole
 
 ### 4. Import the repo on Vercel
 
-1. [vercel.com/new](https://vercel.com/new) → import `vincentperezzz/RepoLens`
+1. [vercel.com/new](https://vercel.com/new) → import [`vincentperezzz/repolens`](https://github.com/vincentperezzz/repolens)
 2. Framework: **Next.js** (auto-detected)
 3. Leave Build settings on defaults
 
@@ -74,11 +161,11 @@ postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.poole
 | `DATABASE_URL` | Supabase pooler URL (port **6543**, `?pgbouncer=true`) |
 | `GOOGLE_API_KEY` | From [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | `gemini-2.5-flash` |
-| `GITHUB_TOKEN` | *(optional)* |
+| `GITHUB_TOKEN` | *(optional)* — increases GitHub API rate limits |
 
 **Do not set `GEMINI_MODEL` or `GEMINI_FALLBACK_MODEL` to `gemini-2.0-flash`** — it has **0 free-tier quota** and fails with `RESOURCE_EXHAUSTED`. Avoid `gemma-4-31b-it` as well (currently returns Google `INTERNAL` errors).
 
-### Google AI free-tier limits (RepoLens project)
+#### Google AI free-tier limits
 
 | Model | Free tier | Good for RepoLens? |
 |-------|-----------|-------------------|
@@ -93,18 +180,20 @@ Check usage: [ai.dev/rate-limit](https://ai.dev/rate-limit). If you hit limits, 
 
 ### 6. Deploy
 
-Click **Deploy**. Build does not connect to the database — only runtime does.
+Click **Deploy**. The build does not connect to the database — only runtime does.
 
-### 5. Open your live URL
+### 7. Open your live URL
 
-Vercel gives you a URL like `https://repolens.vercel.app`. Paste a public GitHub repo and analyze.
+Vercel gives you a URL like `https://repo-lens-vd96.vercel.app`. Paste a public GitHub repo and analyze.
 
-### Important: Vercel plan for analysis
+#### Vercel plan for analysis
 
 The `/api/analyze` endpoint runs AI analysis (~30–60 seconds). It is configured with a **120s timeout** in `vercel.json`.
 
 - **Vercel Pro** (or higher) is required for timeouts over 60s
 - On **Hobby**, analysis may time out — upgrade to Pro or use local/VM hosting for long runs
+
+---
 
 ## Local development
 
@@ -117,6 +206,8 @@ The `/api/analyze` endpoint runs AI analysis (~30–60 seconds). It is configure
 ### Setup
 
 ```bash
+git clone https://github.com/vincentperezzz/repolens.git
+cd repolens
 npm install
 cp .env.example .env
 # Edit .env — set DATABASE_URL and GOOGLE_API_KEY
@@ -127,28 +218,37 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### Environment Variables
+### Environment variables
 
 | Variable | Description |
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string (required) |
+| `DIRECT_URL` | Direct Postgres URL for migrations (optional locally) |
 | `GOOGLE_API_KEY` | Google AI Studio API key |
 | `GEMINI_MODEL` | Model ID (default: `gemini-2.5-flash`) |
+| `GEMINI_FALLBACK_MODEL` | Optional fallback model on errors |
 | `GITHUB_TOKEN` | Optional — increases GitHub API rate limits |
 
-## API Endpoints
+### Scripts
 
-### `POST /api/analyze`
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start dev server on port 3000 |
+| `npm run build` | Production build |
+| `npm run db:push` | Push Prisma schema to database |
+| `npm run db:migrate` | Create and apply migrations |
+| `npm run lint` | Run ESLint |
 
-```json
-{ "repoUrl": "https://github.com/owner/repo" }
-```
+---
 
-Returns `{ "reportId": "...", "status": "completed" }`.
+## Roadmap
 
-### `GET /api/reports/:id`
+- [ ] GitHub OAuth for private repositories
+- [ ] ZIP upload for offline analysis
+- [ ] Streaming progress via Server-Sent Events
+- [ ] Report history and user accounts
 
-Returns the full structured report.
+---
 
 ## License
 
