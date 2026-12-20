@@ -63,7 +63,7 @@ postgresql://postgres.ejybwckzoblmemcsmqzl:[PASSWORD]@aws-1-ap-southeast-1.poole
 
 ### 4. Import the repo on Vercel
 
-1. [vercel.com/new](https://vercel.com/new) → import `vincentperezzz/RepoLens`
+1. [vercel.com/new](https://vercel.com/new) → import `vnzbuilds/RepoLens`
 2. Framework: **Next.js** (auto-detected)
 3. Leave Build settings on defaults
 
